@@ -1,0 +1,1847 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+<title>Fishwife Run — Catch the Whole Pack</title>
+<link rel="icon" type="image/png" href="assets/characters/Favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ---------- Palette ----------
+     paper   #F6EFE2  navy   #1B2E4A  tomato #E8523C
+     mustard #E8B23C  seafoam#7FB3A8  ink    #0F1A2E  */
+  :root{
+    --paper:#F6EFE2; --navy:#1B2E4A; --tomato:#E8523C;
+    --mustard:#E8B23C; --seafoam:#7FB3A8; --ink:#0F1A2E;
+    --paper-dark:#ECE3D1;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:#70C1F1;color:var(--ink);
+    font-family:'Inter',-apple-system,system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;overflow-x:hidden}
+  /* subtle paper grain */
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;
+    background-image:radial-gradient(rgba(27,46,74,.04) 1px,transparent 1px);
+    background-size:3px 3px;mix-blend-mode:multiply}
+  .page{min-height:100vh;display:flex;flex-direction:column;align-items:center;
+    justify-content:flex-start;padding:36px 24px 60px;gap:20px;position:relative;z-index:2}
+
+  /* ---------- Page decorations — 5 stars in the side margins, flanking
+     (not surrounding) the header. 3 on the left, 2 on the right.
+     Absolutely positioned on .page — the header and title are untouched. */
+  .deco{position:absolute;pointer-events:none;user-select:none;z-index:1;
+    width:40px}
+  .deco img{display:block;width:100%;height:auto}
+  /* Left: 3 stars spread vertically down the page — natural scatter */
+  .deco.s1{top:  20px; left: 6%; transform: rotate(-10deg)}
+  .deco.s2{top: 270px; left: 3%; transform: rotate(  9deg)}
+  .deco.s3{top: 520px; left: 7%; transform: rotate(-14deg)}
+  /* Right: 2 stars offset from the left ones at different heights */
+  .deco.s4{top: 110px; right: 5%; transform: rotate( 12deg)}
+  .deco.s5{top: 400px; right: 3%; transform: rotate( -8deg)}
+  /* Hide on narrow screens where side margins disappear */
+  @media (max-width:1060px){
+    .deco{display:none}
+  }
+  .header{text-align:center;max-width:960px}
+  .eyebrow{font-size:12px;letter-spacing:.22em;text-transform:uppercase;
+    color:var(--tomato);font-weight:600;margin-bottom:8px}
+  h1{font-family:'Fraunces',serif;font-weight:800;font-size:clamp(40px,6vw,72px);
+    line-height:.95;margin:0;color:#000000;letter-spacing:-.01em}
+  h1 em{font-style:italic;color:#000000}
+  .sub{margin:10px auto 0;max-width:520px;color:var(--navy);opacity:.75;font-size:15px;line-height:1.45}
+  /* ---------- Game frame (magazine-cutout card) ---------- */
+  .frame-wrap{position:relative;width:min(960px,100%);aspect-ratio:16/9;
+    background:#FECD62;border:3px solid #000000;border-radius:18px;padding:18px}
+  .frame{position:absolute;inset:18px;background:var(--paper);border:3px solid #000000;
+    border-radius:10px;overflow:hidden;z-index:1;box-shadow:inset 0 0 0 6px var(--paper)}
+  canvas{display:block;width:100%;height:100%;image-rendering:auto}
+  /* HUD over canvas */
+  .hud{position:absolute;inset:0;z-index:3;pointer-events:none;padding:14px 18px;
+    display:flex;justify-content:space-between;align-items:flex-start}
+  /* Progress panel — compact status bar showing the 4 real tin PNGs.
+     Three states per tin: locked (70% opacity, no frame), active
+     (100% opacity, thin blue frame), completed (100% opacity, no frame).
+     All transitions are ~300ms. */
+  .progress{display:inline-flex;gap:10px;background:#FFFCF3;padding:10px 12px;
+    border:1px solid #000;border-radius:12px;pointer-events:auto;
+    align-items:center;
+    box-shadow:0 3px 10px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06)}
+  .tin-chip{position:relative;display:block;transition:transform .3s ease}
+  /* Slot wraps the img and carries the active "frame" border so layout
+     size is identical for all three states (no shift when toggling). */
+  .tin-chip .tin-slot{padding:2px;border:2px solid transparent;
+    border-radius:4px;transition:border-color .3s ease}
+  .tin-chip img{display:block;width:42px;height:auto;
+    opacity:0.7;transition:opacity .3s ease}
+  /* Active + completed tins are full color */
+  .tin-chip.active img, .tin-chip.done img{opacity:1}
+  /* Active gets the blue frame */
+  .tin-chip.active .tin-slot{border-color:#3E97FF}
+  /* Completed: full color, no frame — reads as "done, no longer needs attention" */
+  .tin-chip.done{animation:tinPop .55s ease}
+  @keyframes tinPop{
+    0%  {transform:scale(1)  rotate(0)}
+    40% {transform:scale(1.08) rotate(-2deg)}
+    100%{transform:scale(1)  rotate(0)}
+  }
+  /* Active-tin hint bar: tiny chip at bottom of HUD, offscreen until set */
+  .catch-hint{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);
+    background:rgba(255,252,243,.92);border:2px solid #000;border-radius:999px;
+    padding:6px 16px;font-family:'Fraunces',serif;font-weight:700;font-size:14px;color:#000;
+    display:flex;align-items:center;gap:8px;pointer-events:none;z-index:3;
+    opacity:0;transition:opacity .2s ease}
+  .catch-hint.show{opacity:1}
+  .catch-hint .swatch{width:14px;height:10px;border-radius:3px;border:1.5px solid #000;
+    flex:0 0 auto}
+  .mute{pointer-events:auto;background:var(--paper);border:2px solid var(--navy);
+    width:40px;height:40px;border-radius:50%;cursor:pointer;display:flex;
+    align-items:center;justify-content:center;font-size:16px;color:var(--navy);
+    font-family:inherit;padding:0}
+  .mute:hover{background:var(--mustard)}
+  /* ---------- Overlay screens ---------- */
+  .overlay{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;padding:28px;
+    background:rgba(246,239,226,.96);backdrop-filter:blur(2px)}
+  .overlay.hidden{display:none}
+  .overlay .kicker{font-size:11px;letter-spacing:.26em;text-transform:uppercase;
+    color:var(--tomato);font-weight:700}
+  .overlay h2{font-family:'Fraunces',serif;font-weight:800;
+    font-size:clamp(34px,5vw,56px);line-height:1;margin:8px 0 12px;color:var(--navy);
+    letter-spacing:-.01em}
+  .overlay h2 em{font-style:italic;color:var(--tomato)}
+  .overlay p{max-width:440px;color:var(--navy);opacity:.8;font-size:15px;
+    line-height:1.45;margin:0 0 20px}
+  .btn{font-family:'Inter',sans-serif;font-weight:700;font-size:15px;
+    letter-spacing:.02em;padding:14px 28px;border-radius:999px;border:2px solid var(--navy);
+    background:var(--navy);color:var(--paper);cursor:pointer;transition:transform .08s ease}
+  .btn:hover{transform:translateY(-1px)}
+  .btn:active{transform:translateY(1px)}
+  .btn.ghost{background:transparent;color:var(--navy)}
+  .btn.tomato{background:var(--tomato);border-color:var(--tomato);color:var(--paper)}
+  .btn-row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  .keycap{display:inline-block;border:2px solid var(--navy);border-bottom-width:4px;
+    padding:2px 10px;border-radius:6px;font-family:'Inter';font-weight:600;font-size:13px;
+    background:var(--paper)}
+  .hint{display:flex;gap:14px;align-items:center;font-size:14px;color:var(--navy);
+    opacity:.75;margin-bottom:20px;flex-wrap:wrap;justify-content:center}
+  /* Unlock screen flourish */
+  .code{display:inline-block;font-family:'Fraunces',serif;font-weight:800;
+    font-size:clamp(32px,4vw,44px);padding:10px 22px;border:3px dashed var(--navy);
+    border-radius:12px;background:var(--mustard);color:var(--navy);margin:4px 0 18px;
+    letter-spacing:.05em}
+  .tins-row{display:flex;gap:8px;margin:10px 0 20px;flex-wrap:wrap;justify-content:center}
+  .tins-row .dot{width:22px;height:28px}
+
+  /* ---------- Win screen — final unlock / discount reveal ---------- */
+  #winScreen{background:#387DC2;padding:0;backdrop-filter:none;overflow:hidden}
+  #winScreen .win-inner{position:relative;width:100%;height:100%;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:4% 6%;gap:14px;z-index:2}
+  #winScreen .win-title{font-family:'Fraunces',serif;font-weight:800;
+    color:#000000;font-size:clamp(38px,5.5vw,64px);
+    letter-spacing:-.01em;line-height:1;margin:0 0 4px;
+    opacity:0;animation:winFadeIn .35s ease .2s forwards}
+  #winScreen .win-sub{font-family:'Fraunces',serif;font-weight:600;
+    color:#000000;font-size:clamp(16px,2.1vw,24px);
+    margin:0 0 10px;max-width:620px;line-height:1.25;
+    opacity:0;animation:winFadeIn .4s ease .7s forwards}
+  /* Code badge — white fill, dashed yellow border, black type */
+  #winScreen .win-code{font-family:'Fraunces',serif;font-weight:800;
+    font-size:clamp(22px,3vw,34px);letter-spacing:.1em;
+    color:#000;background:#FFFCF3;border:3px dashed #FECD62;
+    border-radius:12px;padding:10px 28px;margin:0 0 6px;
+    opacity:0;animation:winFadeIn .4s ease .7s forwards}
+  /* Primary CTA — yellow pill, matches START/LET'S GO */
+  #winScreen .win-cta{font-family:'Fraunces',serif;font-weight:800;
+    font-size:clamp(20px,2.8vw,32px);letter-spacing:.02em;text-transform:uppercase;
+    background:#FECD62;color:#000;border:3px solid #000;border-radius:999px;
+    padding:14px 48px;cursor:pointer;box-shadow:0 4px 0 #000;
+    text-decoration:none;
+    transition:transform .08s ease, box-shadow .08s ease;
+    opacity:0;animation:winFadeIn .4s ease .85s forwards}
+  #winScreen .win-cta:hover{transform:translateY(-1px);box-shadow:0 5px 0 #000}
+  #winScreen .win-cta:active{transform:translateY(2px);box-shadow:0 2px 0 #000}
+  /* Keep running — subtle underlined link */
+  #winScreen .win-keep{font-family:'Fraunces',serif;font-weight:600;
+    font-size:clamp(14px,1.8vw,18px);color:#FFFCF3;
+    background:none;border:none;text-decoration:underline;
+    cursor:pointer;padding:8px;margin-top:4px;
+    opacity:0;animation:winFadeIn .4s ease 1s forwards}
+  /* Confetti layer — sits behind the copy */
+  #winScreen .confetti-layer{position:absolute;inset:0;pointer-events:none;
+    overflow:hidden;z-index:1}
+  #winScreen .confetti-piece{position:absolute;top:-80px;pointer-events:none;
+    will-change:transform}
+  #winScreen .confetti-piece img,
+  #winScreen .confetti-piece svg{display:block;width:100%;height:auto}
+  @keyframes winFadeIn{ to{opacity:1} }
+  @keyframes confettiFall{
+    0%   { transform: translate(0, 0) rotate(var(--r0)); }
+    100% { transform: translate(var(--dx), 115vh) rotate(var(--r1)); }
+  }
+
+  /* ---------- Intro screen — "Here's what you're collecting for" ---------- */
+  #introScreen{background:#387DC2;padding:0;backdrop-filter:none}
+  #introScreen .intro-inner{position:relative;width:100%;height:100%;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:4% 6%;gap:clamp(18px,3vw,36px)}
+  #introScreen .intro-title{font-family:'Fraunces',serif;font-weight:800;
+    color:#FFFCF3;font-size:clamp(22px,3.2vw,38px);line-height:1.15;
+    letter-spacing:-.01em;max-width:760px;margin:0}
+  #introScreen .intro-row{display:flex;gap:clamp(18px,4.5vw,56px);
+    align-items:flex-start;justify-content:center}
+  #introScreen .intro-group{display:flex;flex-direction:column;
+    align-items:center;gap:12px}
+  /* Tin: bigger, drop shadow, subtle bob loop */
+  #introScreen .intro-tin{height:clamp(62px,9.7vw,106px);width:auto;display:block;
+    filter:drop-shadow(3px 4px 0 rgba(0,0,0,0.28));
+    animation:introBob 2.4s ease-in-out infinite}
+  #introScreen .intro-group:nth-child(1) .intro-tin{animation-delay:0s}
+  #introScreen .intro-group:nth-child(2) .intro-tin{animation-delay:.4s}
+  #introScreen .intro-group:nth-child(3) .intro-tin{animation-delay:.8s}
+  #introScreen .intro-group:nth-child(4) .intro-tin{animation-delay:1.2s}
+  @keyframes introBob{
+    0%,100%{transform:translateY(0)}
+    50%   {transform:translateY(-8px)}
+  }
+  /* Fish row under each tin: "3 ×" + fish image */
+  #introScreen .intro-fish-row{display:flex;align-items:center;gap:8px}
+  #introScreen .intro-count{font-family:'Fraunces',serif;font-weight:700;
+    color:#FFFCF3;font-size:clamp(16px,2vw,24px);line-height:1}
+  #introScreen .intro-fish{height:clamp(18px,2.2vw,28px);width:auto;display:block}
+  /* CTA — same pill treatment as START GAME */
+  #introScreen .intro-cta{font-family:'Fraunces',serif;font-weight:800;
+    font-size:clamp(22px,3vw,36px);letter-spacing:.02em;text-transform:uppercase;
+    background:#FECD62;color:#000;border:3px solid #000;border-radius:999px;
+    padding:14px 52px;cursor:pointer;box-shadow:0 4px 0 #000;
+    transition:transform .08s ease, box-shadow .08s ease}
+  #introScreen .intro-cta:hover{transform:translateY(-1px);box-shadow:0 5px 0 #000}
+  #introScreen .intro-cta:active{transform:translateY(2px);box-shadow:0 2px 0 #000}
+
+  /* ---------- Game Over screen — mirrors the Start screen language ---------- */
+  #overScreen{background:#387DC2;padding:0;backdrop-filter:none;position:absolute}
+  /* Two "getting away" fish drift at the corners of the over screen. */
+  #overScreen .oh-no-fish{position:absolute;pointer-events:none;
+    filter:drop-shadow(2px 3px 0 rgba(0,0,0,0.25));
+    width:clamp(70px,8.5vw,110px);height:auto}
+  #overScreen .oh-no-fish.f1{top:10%;right:7%;transform:rotate(12deg)}
+  #overScreen .oh-no-fish.f2{bottom:14%;left:6%;transform:rotate(-10deg)}
+  #overScreen .over-inner{position:relative;width:100%;height:100%;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:6% 8%;gap:10px}
+  #overScreen .over-title{font-family:'Fraunces',serif;font-weight:800;
+    color:#FFFCF3;font-size:clamp(26px,3.8vw,46px);line-height:1.1;
+    letter-spacing:-.01em;max-width:720px;margin:0 0 4px}
+  #overScreen .over-sub{font-family:'Fraunces',serif;font-weight:700;
+    color:#FFFCF3;font-size:clamp(18px,2.4vw,28px);margin:0 0 14px}
+  #overScreen .over-foot{font-family:'Fraunces',serif;font-weight:500;
+    color:#FFFCF3;font-size:clamp(14px,1.6vw,20px);margin:0 0 14px;opacity:.9}
+  #overScreen .over-cta{font-family:'Fraunces',serif;font-weight:800;
+    font-size:clamp(22px,3vw,36px);letter-spacing:.02em;text-transform:uppercase;
+    background:#FECD62;color:#000;border:3px solid #000;border-radius:999px;
+    padding:16px 54px;cursor:pointer;box-shadow:0 4px 0 #000;
+    transition:transform .08s ease, box-shadow .08s ease}
+  #overScreen .over-cta:hover{transform:translateY(-1px);box-shadow:0 5px 0 #000}
+  #overScreen .over-cta:active{transform:translateY(2px);box-shadow:0 2px 0 #000}
+
+  /* ---------- Start screen (custom) ---------- */
+  #startScreen{background:#387DC2;padding:0;backdrop-filter:none}
+  #startScreen .start-inner{position:relative;width:100%;height:100%;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:7% 8%;gap:9%}
+  #startScreen .start-top{font-family:'Fraunces',serif;font-weight:800;
+    color:#FFFCF3;font-size:clamp(22px,3.2vw,38px);line-height:1.15;
+    letter-spacing:-.01em;max-width:720px;margin:0}
+  #startScreen .start-cta{font-family:'Fraunces',serif;font-weight:800;
+    font-size:clamp(24px,3.2vw,40px);letter-spacing:.02em;text-transform:uppercase;
+    background:#FECD62;color:#000;border:3px solid #000;border-radius:999px;
+    padding:18px 64px;cursor:pointer;box-shadow:0 4px 0 #000;
+    transition:transform .08s ease, box-shadow .08s ease}
+  #startScreen .start-cta:hover{transform:translateY(-1px);box-shadow:0 5px 0 #000}
+  #startScreen .start-cta:active{transform:translateY(2px);box-shadow:0 2px 0 #000}
+  #startScreen .start-bottom{font-family:'Fraunces',serif;font-weight:700;
+    color:#FFFCF3;font-size:clamp(18px,2.4vw,28px);letter-spacing:-.01em;margin:0}
+  /* Character lives on .frame-wrap so it can overlap the yellow border. */
+  .start-character{position:absolute;left:-1.5%;bottom:4%;
+    width:clamp(158px,23.1%,273px);height:auto;pointer-events:none;z-index:5;
+    filter:drop-shadow(4px 4px 0 rgba(0,0,0,.25))}
+  .start-character.hidden{display:none}
+  footer{font-size:12px;color:var(--navy);opacity:.55;margin-top:8px}
+  @media (max-width:640px){
+    .page{padding:20px 12px 40px}
+    .hud{padding:10px}
+    .progress{gap:5px;padding:6px 10px}
+    .dot{width:12px;height:15px}
+    .mute{width:34px;height:34px;font-size:14px}
+    .overlay{padding:18px}
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <!-- Page decorations — 3 stars on the left margin, 2 on the right -->
+  <div class="deco s1" aria-hidden="true"><img src="assets/stars/Star.png" alt=""></div>
+  <div class="deco s2" aria-hidden="true"><img src="assets/stars/Star.png" alt=""></div>
+  <div class="deco s3" aria-hidden="true"><img src="assets/stars/Star.png" alt=""></div>
+  <div class="deco s4" aria-hidden="true"><img src="assets/stars/Star.png" alt=""></div>
+  <div class="deco s5" aria-hidden="true"><img src="assets/stars/Star.png" alt=""></div>
+
+  <header class="header">
+    <h1>Fishwife <em>Run</em></h1>
+  </header>
+
+  <div class="frame-wrap" id="frameWrap">
+    <img class="start-character" id="startCharacter" src="assets/characters/Main.png" alt="">
+    <div class="frame">
+      <canvas id="game" width="1600" height="900" aria-label="Fishwife Run game canvas"></canvas>
+
+      <!-- HUD -->
+      <div class="hud">
+        <div class="progress" id="progress" aria-label="Tins collected">
+          <!-- 4 tin chips populated by JS -->
+        </div>
+      </div>
+      <div class="catch-hint" id="catchHint"><span class="swatch" id="catchSwatch"></span><span id="catchLabel">Catch the blue fish</span></div>
+
+      <!-- Start screen -->
+      <div class="overlay" id="startScreen">
+        <div class="start-inner">
+          <p class="start-top">Press space to jump and catch the fish for each tin</p>
+          <button class="start-cta" id="startBtn">START GAME</button>
+          <p class="start-bottom">Fill all 4 tins and unlock 15% off.</p>
+        </div>
+      </div>
+
+      <!-- Intro screen — shows tins + fish pairings before gameplay -->
+      <div class="overlay hidden" id="introScreen">
+        <div class="intro-inner">
+          <h2 class="intro-title">Catch fish to fill these 4 tins:</h2>
+          <div class="intro-row">
+            <div class="intro-group">
+              <img class="intro-tin" src="assets/tins/Sardines.png" alt="Sardines tin">
+              <div class="intro-fish-row">
+                <span class="intro-count">3 ×</span>
+                <img class="intro-fish" src="assets/fish/Blue.png" alt="">
+              </div>
+            </div>
+            <div class="intro-group">
+              <img class="intro-tin" src="assets/tins/Salmon.png" alt="Smoked Salmon tin">
+              <div class="intro-fish-row">
+                <span class="intro-count">3 ×</span>
+                <img class="intro-fish" src="assets/fish/Pink.png" alt="">
+              </div>
+            </div>
+            <div class="intro-group">
+              <img class="intro-tin" src="assets/tins/Trout.png" alt="Smoked Trout tin">
+              <div class="intro-fish-row">
+                <span class="intro-count">3 ×</span>
+                <img class="intro-fish" src="assets/fish/Green.png" alt="">
+              </div>
+            </div>
+            <div class="intro-group">
+              <img class="intro-tin" src="assets/tins/Tuna.png" alt="Albacore Tuna tin">
+              <div class="intro-fish-row">
+                <span class="intro-count">3 ×</span>
+                <img class="intro-fish" src="assets/fish/Red.png" alt="">
+              </div>
+            </div>
+          </div>
+          <button class="intro-cta" id="letsGoBtn">LET'S GO</button>
+        </div>
+      </div>
+
+
+      <!-- Game over -->
+      <div class="overlay hidden" id="overScreen">
+        <img class="oh-no-fish f1" src="assets/fish/OHNO.png" alt="">
+        <img class="oh-no-fish f2" src="assets/fish/OHNO2.png" alt="">
+        <div class="over-inner">
+          <h2 class="over-title">Oh no, the fish got away!</h2>
+          <p class="over-sub" id="overText">Tins unlocked: 0 / 4</p>
+          <button class="over-cta" id="retryBtn">TRY AGAIN</button>
+        </div>
+      </div>
+
+      <!-- Unlock screen -->
+      <div class="overlay hidden" id="winScreen">
+        <div class="confetti-layer" id="confettiLayer"></div>
+        <div class="win-inner">
+          <h2 class="win-title">Nice Catch!</h2>
+          <p class="win-sub">Use code FISHWIFE15 for 15% off your next purchase.</p>
+          <a class="win-cta" href="https://eatfishwife.com/products/the-starter-pack" target="_blank" rel="noopener">SHOP WITH CODE</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+/* =========================================================================
+   FISHWIFE RUN — single-file endless runner
+   Vanilla JS + HTML5 Canvas. Logical resolution is 1600x900, drawn to fit
+   the responsive frame. Hand-illustrated vibe achieved procedurally so the
+   game plays even before tin PNGs are dropped into /assets/.
+   ========================================================================= */
+
+(() => {
+  // ---------- Canvas & scaling ----------
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = 1600, H = 900;                       // logical world size
+  // Playable Fishwife illustration: the canvas is warm cream paper with
+  // hand-drawn decoration on it. Nothing is simulated — a single horizon
+  // line, wave arcs, a moon, a couple of stars, and tiny sailboats all
+  // live as drawn elements on the cream. The mascot runs on a dock line.
+  const HORIZON_Y = 370;   // single scalloped horizon line, nudged up just
+                           // enough that the mascot can stand clear of any
+                           // fish skimming along it.
+  const DOCK_Y    = 720;   // top edge of the dock
+  const FOOT_PAD  = 25;    // Player.png transparent padding at the feet
+  const GROUND_Y  = DOCK_Y + FOOT_PAD; // mascot.y reference
+  // Fish skim just above the horizon so they read as leaping along the
+  // water's surface. Tuned so standing-mascot cannot touch them — only
+  // a proper jump catches them.
+  const FISH_Y    = 360;
+  const DPR_CAP = 2;
+
+  // Match canvas backing resolution to its displayed size for crisp output.
+  function resizeCanvas(){
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP);
+    canvas.width  = Math.floor(rect.width  * dpr);
+    canvas.height = Math.floor(rect.height * dpr);
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // Every draw, we scale from logical (W x H) to the canvas backing pixels.
+  function applyLogicalTransform(){
+    const sx = canvas.width  / W;
+    const sy = canvas.height / H;
+    ctx.setTransform(sx, 0, 0, sy, 0, 0);
+  }
+
+  // ---------- Brand colors ----------
+  const C = {
+    paper:'#F6EFE2', paperDark:'#ECE3D1', navy:'#1B2E4A', ink:'#0F1A2E',
+    tomato:'#E8523C', mustard:'#E8B23C', seafoam:'#7FB3A8',
+    seafoamDark:'#5F9389', sky:'#EFE6D2'
+  };
+
+  // ---------- Tin catalogue ----------
+  // 4 tins, each requires 3 fish of a single color. The fishColor drives
+  // both spawning and the cartoon fish drawing; accent is the tin chip hue.
+  const TINS = [
+    { id:0, name:'Sardines',       short:'Sardines', file:'Sardines.png',
+      fishColor:'#387DC2',  accent:'#387DC2' },
+    { id:1, name:'Smoked Salmon',  short:'Salmon',   file:'Salmon.png',
+      fishColor:'#F2A6B4',  accent:'#F2A6B4' },
+    { id:2, name:'Smoked Trout',   short:'Trout',    file:'Trout.png',
+      fishColor:'#C7D0D8',  accent:'#C7D0D8', swatchColor:'#3BA76C' },
+    { id:3, name:'Albacore Tuna',  short:'Tuna',     file:'Tuna.png',
+      fishColor:'#E8523C',  accent:'#E8523C' },
+  ];
+  const FISH_PER_TIN = 3;
+
+  // Branded obstacle images — PNGs from /assets/obstacles/.
+  const OBSTACLES = ['Basket','FWTins','Spread','Tin','Watermelon'];
+  // Every obstacle is scaled to this target visible height so they all
+  // play like the same size of challenge regardless of source dimensions.
+  const OBSTACLE_TARGET_H = 115;
+  // Pushes the rendered image down by a few px so any transparent padding
+  // at the bottom of the PNG doesn't leave the obstacle floating above
+  // the dock. Larger = pushed further down.
+  const OBSTACLE_FOOT_PAD = 10;
+
+  // ---------- Asset loader (graceful fallback) ----------
+  const images = {};  // key -> HTMLImageElement or null
+  function loadImg(key, src){
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload  = () => { images[key] = img; resolve(); };
+      img.onerror = () => { images[key] = null;  resolve(); };
+      img.src = src;
+    });
+  }
+  // Map each tin id to its fish PNG file in /assets/fish/.
+  const FISH_FILES = {
+    0: 'Blue.png',   // Albacore Tuna
+    1: 'Pink.png',   // Smoked Salmon
+    2: 'Green.png',  // Sardines + Preserved Lemon
+    3: 'Red.png',    // Chili Crisp Salmon
+  };
+  const assetPromises = [
+    ...TINS.map(t => loadImg('tin_'+t.id, 'assets/tins/'+t.file)),
+    ...TINS.map(t => loadImg('fish_'+t.id, 'assets/fish/'+FISH_FILES[t.id])),
+    ...OBSTACLES.map(o => loadImg('obs_'+o, 'assets/obstacles/'+o+'.png')),
+    loadImg('mascot', 'assets/characters/Player.png'),
+  ];
+
+  // ---------- Audio (tiny WebAudio, no files) ----------
+  const Audio = (() => {
+    let ctxA=null, muted=false;
+    function ensure(){ if(!ctxA){ try{ ctxA = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } }
+    function blip(freq=600, dur=0.08, type='sine', vol=0.08){
+      if(muted) return;
+      ensure(); if(!ctxA) return;
+      const o = ctxA.createOscillator(), g = ctxA.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.value = vol;
+      g.gain.exponentialRampToValueAtTime(0.0001, ctxA.currentTime + dur);
+      o.connect(g); g.connect(ctxA.destination);
+      o.start(); o.stop(ctxA.currentTime + dur);
+    }
+    return {
+      jump:    () => blip(520, .10, 'triangle', .05),
+      collect: () => { blip(720,.07,'sine',.08); setTimeout(()=>blip(980,.09,'sine',.08),70); },
+      dup:     () => blip(440,.09,'sine',.05),
+      hit:     () => blip(160,.25,'sawtooth',.10),
+      win:     () => { [660,880,990,1320].forEach((f,i)=>setTimeout(()=>blip(f,.14,'triangle',.08),i*110)); },
+      setMuted:(m)=>{ muted=m; },
+      isMuted: ()=> muted,
+    };
+  })();
+
+  // ---------- Game state ----------
+  const STATE = { START:'start', PLAY:'play', OVER:'over', WIN:'win' };
+  let state = STATE.START;
+
+  const world = {
+    speed: 7.2,            // horizontal scroll speed (logical px/frame @60fps)
+    maxSpeed: 10.5,
+    accelPerSec: 0.08,     // gentle ramp
+    t: 0,                  // elapsed seconds in current run
+    distance: 0,           // scroll offset for parallax
+  };
+
+  // Mascot — scaled so she's a clear, present character and reaching the
+  // flying fish actually requires a proper jump. Feet sit on GROUND_Y.
+  const mascot = {
+    x: 320, y: GROUND_Y, w: 230, h: 340,
+    vy: 0, onGround: true, runFrame: 0,
+  };
+  const GRAVITY = 2100;     // px/s^2
+  const JUMP_V  = -1000;    // initial jump velocity (px/s) — peak ≈ 238 px
+
+  // Collectible/obstacle layer — only ONE live object at a time.
+  // Spawning strictly alternates fish → obstacle → fish → ...
+  let liveObj = null;       // {kind:'fish'|'obstacle', ...}
+  let nextKind = 'fish';    // first spawn is always a fish
+  let spawnCooldown = 1.4;  // seconds until next spawn — counts down
+  // Tightened again (~30% off) — jumps happen more often. Raise these
+  // slightly if players start getting hit in the air; the bigger risk
+  // right now is boredom, not difficulty, so err on the tight side.
+  const GAP_BASE = 0.56;    // base run-gap between spawns
+  const GAP_JITTER = 0.16;  // small variance
+
+  // ---- Tin progress state ----
+  // activeTin: 0..3 — which tin we're currently filling
+  // tinDone[i]: whether tin i is complete
+  // headStack: fish currently on the mascot's head for the active tin
+  // flyingFish: fish in the air between catch-point and the head
+  let activeTin = 0;
+  let tinDone = [false,false,false,false];
+  let headStack = [];      // array of {color, wobble}
+  let flyingFish = [];     // array of {x,y, tx,ty, t, duration, color, slot}
+  let clearBurst = null;   // {t, duration, color} — head-clear celebration
+
+  // Screen-flash celebration when a tin completes
+  let tinFlash = null;     // {t, duration, color}
+
+  // Big tin reveal that plays after the head-clear: scales in, holds,
+  // fades out. Gameplay is paused for its entire duration.
+  let tinReveal = null;    // {t, duration, tinId, copy}
+
+  // (Removed: slowdown/rampup ramps. The world now keeps moving at full
+  // speed through the tin reveal — only spawning and input are paused.)
+
+  function tinsDoneCount(){ return tinDone.filter(Boolean).length; }
+
+  // Confetti / sparkle particles (used for collect pop + win screen)
+  let particles = [];
+
+  // ---------- Spawning ----------
+  // Persistent tracker — remembers the last obstacle spawned even after
+  // it has scrolled off screen, so the next spawn never repeats it.
+  let lastObstacleKind = null;
+
+  function chooseNextObstacle(){
+    // Only consider obstacles whose images actually loaded; missing files
+    // are silently skipped instead of breaking gameplay.
+    const available = OBSTACLES.filter(o => {
+      const img = images['obs_'+o];
+      return img && img.naturalWidth;
+    });
+    if(available.length === 0) return null;
+    // Exclude the previous obstacle unless it's the only one available.
+    const pool = available.filter(o => o !== lastObstacleKind);
+    const choices = pool.length ? pool : available;
+    return choices[Math.floor(Math.random()*choices.length)];
+  }
+  function spawn(){
+    // If the game is in a between-tins pause (clearBurst running), hold spawns.
+    if(clearBurst) return;
+
+    if(nextKind === 'fish'){
+      const tin = TINS[activeTin];
+      liveObj = {
+        kind:'fish', color: tin.fishColor, tinId: tin.id,
+        x: W + 80, y: FISH_Y,
+        w: 115, h: 65, bob: Math.random()*Math.PI*2,
+      };
+      nextKind = 'obstacle';
+    } else {
+      const kind = chooseNextObstacle();
+      if(!kind){
+        // No obstacle images available — skip and retry next cooldown.
+        scheduleNextSpawn();
+        return;
+      }
+      const img = images['obs_'+kind];
+      // Scale to normalized height so every obstacle feels like the same
+      // challenge; width follows the image's own aspect ratio.
+      const dh = OBSTACLE_TARGET_H;
+      const dw = img.naturalWidth * (dh / img.naturalHeight);
+      liveObj = {
+        kind:'obstacle', obsType: kind,
+        x: W + 80, y: DOCK_Y,      // bottom of the image sits on the dock
+        w: dw, h: dh,
+      };
+      lastObstacleKind = kind;      // remember to exclude on next spawn
+      nextKind = 'fish';
+    }
+  }
+  function scheduleNextSpawn(){
+    spawnCooldown = GAP_BASE + Math.random()*GAP_JITTER;
+  }
+
+  // ---------- Input ----------
+  function doJump(){
+    if(state !== STATE.PLAY) return;
+    // Ignore jumps during the tin reveal so she can't accidentally launch
+    // mid-celebration. Everything else (scroll, bob, clouds) keeps running.
+    if(clearBurst || tinReveal) return;
+    if(mascot.onGround){
+      mascot.vy = JUMP_V;
+      mascot.onGround = false;
+      Audio.jump();
+    }
+  }
+  window.addEventListener('keydown', e => {
+    if(e.code === 'Space'){
+      e.preventDefault();
+      if(state === STATE.START){
+        // First space → advance to intro screen. Second space → begin game.
+        if(!introScreen.classList.contains('hidden')) startGame();
+        else showOverlay(introScreen);
+      }
+      else if(state === STATE.OVER) startGame();
+      else doJump();
+    }
+  });
+  // Canvas-level tap: jump in play, otherwise let overlay buttons handle it.
+  canvas.addEventListener('pointerdown', e => {
+    if(state === STATE.PLAY){ e.preventDefault(); doJump(); }
+  });
+
+  // ---------- UI hookups ----------
+  const $ = id => document.getElementById(id);
+  const startScreen = $('startScreen'), introScreen = $('introScreen');
+  const overScreen = $('overScreen'), winScreen = $('winScreen');
+  const startBtn = $('startBtn'), letsGoBtn = $('letsGoBtn');
+  const retryBtn = $('retryBtn');
+  const progressEl = $('progress'), overText = $('overText');
+  const startCharacter = $('startCharacter');
+  const catchHint = $('catchHint'), catchSwatch = $('catchSwatch'), catchLabel = $('catchLabel');
+
+  // Build 4 tin thumbnails using the real product PNGs. Greyscale + low
+  // opacity when locked; full color once active or completed. A small
+  // black dot appears under the active tin; a yellow checkmark appears
+  // on completed tins. The greyscale→color filter transition (500ms)
+  // runs in parallel with the big center-screen reveal.
+  function refreshProgress(){
+    progressEl.innerHTML = '';
+    TINS.forEach((t,i) => {
+      const chip = document.createElement('div');
+      chip.className = 'tin-chip';
+      if(tinDone[i]) chip.classList.add('done');
+      if(i === activeTin && !tinDone[i]) chip.classList.add('active');
+      const slot = document.createElement('div');
+      slot.className = 'tin-slot';
+      const img = document.createElement('img');
+      img.src = 'assets/tins/' + t.file;
+      img.alt = t.name;
+      slot.appendChild(img);
+      chip.appendChild(slot);
+      progressEl.appendChild(chip);
+    });
+    // Update active-catch hint. When the label text changes mid-play (new
+    // tin activated), fade the pill out, swap contents, fade back in.
+    if(state === STATE.PLAY && activeTin < TINS.length){
+      const t = TINS[activeTin];
+      const newLabel = 'Catch the ' + t.short;
+      // swatchColor overrides the fishColor strictly for the instruction
+      // panel swatch (e.g. Trout shows green while the fish PNG stays silver).
+      const newColor = t.swatchColor || t.fishColor;
+      const currentlyShown = catchHint.classList.contains('show');
+      const textChanged = catchLabel.textContent !== newLabel;
+      if(!currentlyShown){
+        // Not visible yet — just set and show.
+        catchSwatch.style.background = newColor;
+        catchLabel.textContent = newLabel;
+        catchHint.classList.add('show');
+      } else if(textChanged){
+        // Fade out (200ms via CSS transition), swap, fade back in.
+        catchHint.classList.remove('show');
+        setTimeout(() => {
+          catchSwatch.style.background = newColor;
+          catchLabel.textContent = newLabel;
+          catchHint.classList.add('show');
+        }, 200);
+      } else {
+        // Same label — ensure swatch color is current (no-op in practice).
+        catchSwatch.style.background = newColor;
+      }
+    } else {
+      catchHint.classList.remove('show');
+    }
+  }
+  refreshProgress();
+
+  // START GAME → show the intro (tins + fish) screen.
+  startBtn.addEventListener('click', () => showOverlay(introScreen));
+  // LET'S GO → actually begin gameplay.
+  letsGoBtn.addEventListener('click', startGame);
+  // Retry skips the intro and jumps straight back into a run.
+  retryBtn.addEventListener('click', startGame);
+  function showOverlay(el){
+    [startScreen,introScreen,overScreen,winScreen].forEach(o=>o.classList.add('hidden'));
+    el.classList.remove('hidden');
+    // Mascot illustration shown only on the start screen. Intro, game
+    // over, and win screens all hide her (game over uses "getting away"
+    // fish instead; intro focuses on tins and fish; win is its own moment).
+    startCharacter.classList.toggle('hidden', el !== startScreen);
+  }
+  function hideOverlays(){
+    [startScreen,introScreen,overScreen,winScreen].forEach(o=>o.classList.add('hidden'));
+    startCharacter.classList.add('hidden');
+  }
+
+  function startGame(){
+    // Full reset — the 4-tin challenge restarts from the beginning so that
+    // finishing always means catching the right fish in the right order.
+    world.speed = 7.2; world.t = 0; world.distance = 0;
+    mascot.y = GROUND_Y; mascot.vy = 0; mascot.onGround = true; mascot.runFrame = 0;
+    liveObj = null; nextKind = 'fish'; spawnCooldown = 1.2;
+    lastObstacleKind = null;
+    particles = [];
+    activeTin = 0;
+    tinDone = [false,false,false,false];
+    headStack = [];
+    flyingFish = [];
+    clearBurst = null;
+    tinFlash = null;
+    tinReveal = null;
+    clearWinConfetti();
+    hideOverlays();
+    state = STATE.PLAY;
+    refreshProgress();
+  }
+
+  function gameOver(){
+    state = STATE.OVER;
+    Audio.hit();
+    const n = tinsDoneCount();
+    overText.textContent = `Tins unlocked: ${n} / 4`;
+    showOverlay(overScreen);
+  }
+
+  function winGame(){
+    state = STATE.WIN;
+    Audio.win();
+    spawnWinConfetti();
+    showOverlay(winScreen);
+  }
+
+  // Fishwife-style DOM confetti — mix of small yellow stars and the 4
+  // fish species, falling from the top with per-piece drift + rotation.
+  function spawnWinConfetti(){
+    const layer = document.getElementById('confettiLayer');
+    if(!layer) return;
+    layer.innerHTML = '';
+    const fishFiles = ['Blue.png','Pink.png','Green.png','Red.png'];
+    const starSVG =
+      '<svg viewBox="-50 -50 100 100">' +
+      '<path d="M 0,-46 L 13,-15 L 44,-13 L 19,7 L 29,39 L 0,21 L -29,39 L -19,7 L -44,-13 L -13,-15 Z" ' +
+      'fill="#FECD62" stroke="#000" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>' +
+      '</svg>';
+    const pieces = 22;
+    for(let i = 0; i < pieces; i++){
+      const piece = document.createElement('div');
+      piece.className = 'confetti-piece';
+      const useStar = Math.random() < 0.45;
+      const size = 22 + Math.random()*28;            // 22–50px
+      piece.style.width = size + 'px';
+      piece.style.left = (Math.random()*100) + '%';
+      piece.style.setProperty('--r0', (Math.random()*360) + 'deg');
+      piece.style.setProperty('--r1', ((Math.random()-0.5)*720 + Math.random()*360) + 'deg');
+      piece.style.setProperty('--dx', ((Math.random()-0.5)*240) + 'px');
+      const duration = 2.2 + Math.random()*1.8;      // 2.2–4s
+      const delay = Math.random() * 1.0;             // staggered 0–1s
+      piece.style.animation = `confettiFall ${duration}s cubic-bezier(.18,.7,.42,1) ${delay}s forwards`;
+      if(useStar){
+        piece.innerHTML = starSVG;
+      } else {
+        const fish = fishFiles[Math.floor(Math.random()*fishFiles.length)];
+        piece.innerHTML = '<img src="assets/fish/' + fish + '" alt="">';
+      }
+      layer.appendChild(piece);
+    }
+  }
+
+  function clearWinConfetti(){
+    const layer = document.getElementById('confettiLayer');
+    if(layer) layer.innerHTML = '';
+  }
+
+  // ---------- Update loop ----------
+  let lastTs = 0;
+  function frame(ts){
+    if(!lastTs) lastTs = ts;
+    const dt = Math.min((ts - lastTs)/1000, 1/30);  // clamp huge gaps
+    lastTs = ts;
+
+    if(state === STATE.PLAY){ update(dt); }
+    draw(dt);
+    requestAnimationFrame(frame);
+  }
+
+  function update(dt){
+    // During the tin reveal, the world KEEPS moving at full speed —
+    // only spawning and collision pause so the player can't be ambushed
+    // mid-celebration. No decel/accel ramps, no freeze, no hang.
+    const revealing = !!(clearBurst || tinReveal);
+
+    // World scroll — always advances
+    world.t += dt;
+    world.speed = Math.min(world.maxSpeed, world.speed + world.accelPerSec*dt);
+    world.distance += world.speed * 60 * dt;
+
+    // Mascot physics — jump resolves via gravity; run frame always advances.
+    if(!mascot.onGround){
+      mascot.vy += GRAVITY * dt;
+      mascot.y  += mascot.vy * dt;
+      if(mascot.y >= GROUND_Y){
+        mascot.y = GROUND_Y; mascot.vy = 0; mascot.onGround = true;
+      }
+    } else {
+      mascot.runFrame += dt * 9;
+    }
+
+    // Spawning — cooldown freezes during the reveal so no new fish or
+    // obstacles appear mid-celebration. Existing live object (if any)
+    // keeps scrolling at full speed; collision is gated so a pre-existing
+    // obstacle can't hit her while input is locked.
+    if(!liveObj){
+      if(!revealing){
+        spawnCooldown -= dt;
+        if(spawnCooldown <= 0) spawn();
+      }
+    } else {
+      // Move object left at the current world speed
+      liveObj.x -= world.speed * 60 * dt;
+      if(liveObj.kind==='fish') liveObj.bob += dt*3.0;
+
+      // Off-screen? liveObj.x is the CENTER, so the right edge is at
+      // x + w/2. Despawn once the object is cleanly past the left side.
+      if(liveObj.x + liveObj.w/2 < -20){
+        liveObj = null;
+        scheduleNextSpawn();
+      } else if(!revealing){
+        // Collision / collection — simple AABB with a slight forgiving inset.
+        // Tightened hitbox: stops above the PNG's transparent foot padding
+        // so collisions line up with her visible silhouette, not the image
+        // bounds. h factor 0.88 leaves ~40px of slack at the bottom.
+        const m = { x: mascot.x - mascot.w*0.35, y: mascot.y - mascot.h,
+                    w: mascot.w*0.7, h: mascot.h*0.88 };
+        // Hitbox tightened to the visible shape so transparent padding
+        // doesn't fire false hits. Obstacles are anchored to the dock
+        // (liveObj.y is the image BOTTOM), fish are centered (liveObj.y
+        // is the center), so the two need different math.
+        let o;
+        if(liveObj.kind === 'obstacle'){
+          const tW = 0.55, tH = 0.82;
+          const boxH = liveObj.h * tH;
+          const boxW = liveObj.w * tW;
+          o = { x: liveObj.x - boxW*0.5, y: liveObj.y - boxH,
+                w: boxW, h: boxH };
+        } else {
+          const halfW = liveObj.w*0.62*0.5;
+          const halfH = liveObj.h*0.62*0.5;
+          o = { x: liveObj.x - halfW, y: liveObj.y - halfH,
+                w: halfW*2, h: halfH*2 };
+        }
+        if(aabb(m,o)){
+          if(liveObj.kind==='fish') handleFishHit(liveObj);
+          else gameOver();
+        }
+      }
+    }
+
+    // Animate flying fish onto the head
+    for(let i=flyingFish.length-1;i>=0;i--){
+      const f = flyingFish[i];
+      f.t += dt;
+      if(f.t >= f.duration){
+        // Land in the basket slot with a small settle bounce
+        headStack[f.slot] = { color:f.color, tinId:f.tinId, wobble:-6, wobbleV:0, wobbleRot:0, wobbleRotV:0 };
+        flyingFish.splice(i,1);
+        if(headStack.filter(Boolean).length >= FISH_PER_TIN) completeActiveTin();
+      }
+    }
+
+    // Spring-settle landed fish (vertical bounce + tiny rotation wobble)
+    for(const h of headStack){
+      if(!h) continue;
+      // vertical spring toward 0
+      h.wobbleV += (0 - h.wobble) * 80 * dt - h.wobbleV * 8 * dt;
+      h.wobble  += h.wobbleV * dt;
+      // rotation wobble damps to 0
+      h.wobbleRotV += (0 - h.wobbleRot) * 60 * dt - h.wobbleRotV * 10 * dt;
+      h.wobbleRot  += h.wobbleRotV * dt;
+    }
+
+    // Head-clear celebration — when it finishes, clear the basket and
+    // either roll straight into the final unlock screen (last tin) or
+    // play the big tin-reveal animation for the just-completed tin.
+    if(clearBurst){
+      clearBurst.t += dt;
+      if(clearBurst.t >= clearBurst.duration){
+        const wasLast = clearBurst.wasLast;
+        const revealedTinId = clearBurst.tinId;
+        clearBurst = null;
+        headStack = [];
+        if(wasLast){
+          // Last tin — skip the intermediate reveal, go straight to
+          // the 4-of-4 discount screen. Mark done now so state is correct.
+          tinDone[revealedTinId] = true;
+          refreshProgress();
+          winGame();
+        } else {
+          tinReveal = {
+            t: 0,
+            duration: 1.6,       // 0.4s zoom-in + 0.9s hold + 0.3s fade
+            tinId: revealedTinId,
+            copy: TINS[revealedTinId].name + ' — unlocked!',
+          };
+        }
+      }
+    }
+
+    // Tin reveal → once the tin fades, update the HUD and resume spawning.
+    if(tinReveal){
+      tinReveal.t += dt;
+      if(tinReveal.t >= tinReveal.duration){
+        const completedTinId = tinReveal.tinId;
+        tinReveal = null;
+        // HUD updates happen now — after the celebration is off screen.
+        tinDone[completedTinId] = true;
+        if(completedTinId < TINS.length - 1){
+          activeTin = completedTinId + 1;
+        }
+        refreshProgress();
+        // Reset the spawn cooldown so the player gets a beat of open
+        // dock before the next fish appears.
+        scheduleNextSpawn();
+      }
+    }
+    if(tinFlash){
+      tinFlash.t += dt;
+      if(tinFlash.t >= tinFlash.duration) tinFlash = null;
+    }
+
+    // Particles
+    for(let i=particles.length-1;i>=0;i--){
+      const p = particles[i];
+      p.vy += 1800*dt;
+      p.x += p.vx*dt; p.y += p.vy*dt;
+      p.life -= dt; p.rot += p.vr*dt;
+      if(p.life <= 0) particles.splice(i,1);
+    }
+
+  }
+
+  function aabb(a,b){
+    return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
+  }
+
+
+  // Fish caught → fly onto the head stack
+  function handleFishHit(obj){
+    Audio.collect();
+    const slot = headStack.length + flyingFish.filter(f=>f.slot!==undefined).length;
+    // Slot index within the 3-fish stack
+    const nextSlot = (() => {
+      const taken = new Set(headStack.map((_,i)=>i).filter(i=>headStack[i]));
+      flyingFish.forEach(f => taken.add(f.slot));
+      for(let i=0;i<FISH_PER_TIN;i++) if(!taken.has(i)) return i;
+      return 0;
+    })();
+    flyingFish.push({
+      x: obj.x, y: obj.y,
+      sx: obj.x, sy: obj.y,
+      t: 0, duration: 0.4,   // ~400ms catch arc
+      color: obj.color, tinId: obj.tinId,
+      slot: nextSlot,
+    });
+    // Ensure headStack array is long enough for slotting
+    while(headStack.length < nextSlot) headStack.push(null);
+    burstConfetti(obj.x, obj.y, 14);
+    liveObj = null;
+    scheduleNextSpawn();
+  }
+
+  // 3 fish landed → light up active tin, clear head, move to next
+  function completeActiveTin(){
+    Audio.win();
+    // The HUD state (tinDone + activeTin + catch-hint) is intentionally
+    // NOT updated here — it holds steady through the entire celebration.
+    // The just-completed tin remains "active" (not yet "done"), and the
+    // catch-hint keeps its current label. Both transition AFTER the reveal
+    // fades, via the tinReveal-end handler below.
+    const completedTinId = activeTin;
+    const isLast = completedTinId === TINS.length - 1;
+    clearBurst = {
+      t:0, duration:0.75,
+      color: TINS[completedTinId].fishColor,
+      tinId: completedTinId,
+      wasLast: isLast,
+    };
+    // The world keeps scrolling at full speed — only spawning + input pause.
+    tinFlash = { t:0, duration:0.6, color: TINS[completedTinId].fishColor };
+    burstConfetti(mascot.x, mascot.y - mascot.h*1.1, 60);
+  }
+
+  function burstConfetti(x,y,n){
+    const palette = [C.tomato, C.mustard, C.seafoam, C.navy, C.paperDark];
+    for(let i=0;i<n;i++){
+      const a = Math.random()*Math.PI*2;
+      const s = 240 + Math.random()*520;
+      particles.push({
+        x,y, vx:Math.cos(a)*s, vy:Math.sin(a)*s - 200,
+        life: .6 + Math.random()*.5, rot:Math.random()*Math.PI*2, vr:(Math.random()-.5)*10,
+        size: 6+Math.random()*8, color: palette[Math.floor(Math.random()*palette.length)],
+        shape: Math.random()<.4?'fish':'rect'
+      });
+    }
+  }
+
+  // ---------- Drawing ----------
+  function draw(dt){
+    applyLogicalTransform();
+    ctx.clearRect(0,0,W,H);
+
+    drawBackdrop();     // flat blue sky + green ground, clouds & stars
+    drawObject();       // single live collectible/obstacle
+    drawMascot();       // includes on-head fish stack
+    drawFlyingFish();   // fish arcing onto the head
+    drawClearBurst();   // sparkles when a tin completes
+    drawParticles();
+    drawTinFlash();     // brief screen wash
+    drawTinReveal();    // big centered tin, the marketing payoff
+  }
+
+  // ---------- Backdrop ----------
+  // Three horizontal bands — sky, sea, land — blended so the scene reads
+  // as one drawn world. Sky + sea each use a subtle vertical gradient;
+  // the band boundaries are single gentle ink lines with a lazy wave so
+  // they don't feel like rectangle edges. A thin pale foam strip and a
+  // distant sailboat sit on the transitions to tie everything together.
+
+  // Playable Fishwife illustration — cream paper decorated with bold
+  // black linework and pops of saturated color. Nothing scrolls except
+  // the plank ticks on the dock (to convey forward motion).
+  const BAND_W = 2200;
+
+  // Cream paper palette
+  const PAPER_CREAM   = '#F5EAD1';
+  const PAPER_DARKER  = '#EADFC2';
+
+  function drawBackdrop(){
+    // 1. Cream paper base
+    ctx.fillStyle = PAPER_CREAM;
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. The "ocean" — a single bold scalloped horizon line, cream shows
+    // through above AND below. No filled sea, no stacked pattern.
+    // (Stars + sun live on the page around the box, not inside the canvas.)
+    drawHorizon();
+
+    // 3. Dock
+    drawDock();
+  }
+
+  // ---------- Decoration primitives ----------
+
+  // Cheeky moon with a little face — outlined, yellow fill.
+  function drawMoonFace(cx, cy, r){
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 3.5; ctx.lineJoin='round';
+    // body
+    ctx.fillStyle = '#FECD62';
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    // eyes (closed/sleepy — two small curves)
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(-r*0.32, -r*0.12, r*0.14, Math.PI*0.15, Math.PI*0.85);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc( r*0.32, -r*0.12, r*0.14, Math.PI*0.15, Math.PI*0.85);
+    ctx.stroke();
+    // small smile
+    ctx.beginPath();
+    ctx.arc(0, r*0.12, r*0.28, Math.PI*0.1, Math.PI*0.9);
+    ctx.stroke();
+    // cheek blush
+    ctx.fillStyle = '#E8523C';
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath(); ctx.arc(-r*0.55, r*0.2, r*0.1, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc( r*0.55, r*0.2, r*0.1, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+
+  // Hand-drawn 5-point star, yellow + black outline.
+  function drawFishwifeStar(cx, cy, r){
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 3.5; ctx.lineJoin='round';
+    ctx.fillStyle = '#FECD62';
+    const spikes = 5, inner = r*0.45;
+    ctx.beginPath();
+    for(let i=0;i<spikes*2;i++){
+      const rad = (i%2===0) ? r : inner;
+      const a = (i/(spikes*2))*Math.PI*2 - Math.PI/2;
+      const x = Math.cos(a)*rad, y = Math.sin(a)*rad;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Horizon line — scalloped arcs dipping DOWN across the full width.
+  function drawHorizon(){
+    ctx.save();
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 3.5;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    const r = 22;
+    ctx.beginPath();
+    ctx.moveTo(0, HORIZON_Y);
+    for(let x = 0; x <= W + r*2; x += r*2){
+      ctx.arc(x + r, HORIZON_Y, r, Math.PI, 0, true);
+    }
+    ctx.lineTo(W, HORIZON_Y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Row of individual outlined arcs — the "waves" as graphic linework,
+  // not filled. Cream shows through so there's no blue ocean, just ink.
+  function drawWaveRow(y, r, spacing){
+    ctx.save();
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    const step = r*2 + r*spacing*2;
+    // Offset every other row so they're not a perfect grid
+    const xOffset = Math.round((y/10)) % 2 === 0 ? 0 : r;
+    for(let x = r + xOffset; x < W; x += step){
+      ctx.beginPath();
+      ctx.arc(x, y, r, Math.PI, 0, true);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Tiny sailboat — outlined hull + single triangular sail. Sits ON the
+  // horizon line (hull baseline aligns to it).
+  function drawTinyBoat(cx, cy, hue){
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5; ctx.lineJoin='round'; ctx.lineCap='round';
+
+    const hullColor = hue === 'red' ? '#E8523C' : '#1B2E4A';
+
+    // hull (trapezoid sits just below horizon)
+    ctx.fillStyle = hullColor;
+    ctx.beginPath();
+    ctx.moveTo(-22, 0);
+    ctx.lineTo(22, 0);
+    ctx.lineTo(16, 10);
+    ctx.lineTo(-16, 10);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // mast
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(0, -22);
+    ctx.stroke();
+
+    // main sail — triangle filling most of the mast
+    ctx.fillStyle = PAPER_CREAM;
+    ctx.beginPath();
+    ctx.moveTo(1, -21);
+    ctx.lineTo(14, -1);
+    ctx.lineTo(1, -1);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // tiny flag at top
+    ctx.fillStyle = '#FECD62';
+    ctx.beginPath();
+    ctx.moveTo(0, -22); ctx.lineTo(6, -19); ctx.lineTo(0, -16);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // Dock: warm-tan band at the bottom of the canvas. Bold black outline
+  // along the top edge, full-height vertical plank divisions scrolling
+  // past to convey motion along the boards.
+  function drawDock(){
+    // Dock fill — warm coral, noticeably distinct from the cream sky but
+    // clearly part of the same palette.
+    ctx.fillStyle = '#E78C69';
+    ctx.fillRect(0, DOCK_Y, W, H - DOCK_Y);
+
+    // Top edge — bold black line, the ground plane
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, DOCK_Y); ctx.lineTo(W, DOCK_Y);
+    ctx.stroke();
+
+    // Full-height plank divisions — wooden board separators, scrolling
+    ctx.lineWidth = 3;
+    const step = 55;
+    const offset = -((world.distance) % step);
+    for(let x = offset; x < W + step; x += step){
+      ctx.beginPath();
+      ctx.moveTo(x, DOCK_Y + 2);
+      ctx.lineTo(x, H);
+      ctx.stroke();
+    }
+
+    // Tiny plank knot details (little dots every other plank) for character
+    ctx.fillStyle = '#000';
+    for(let x = offset; x < W + step; x += step*2){
+      ctx.beginPath();
+      ctx.arc(x + step*0.5, DOCK_Y + 22, 2.2, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+
+  // Wrap an x into the visible range with a generous left/right buffer
+  // so shapes don't pop at the edges.
+  function wrapX(x){
+    const buf = 400;
+    let wx = ((x % BAND_W) + BAND_W) % BAND_W;
+    if(wx > W + buf) wx -= BAND_W;
+    return wx;
+  }
+
+  function drawCloud(cx, cy, w){
+    const h = w * 0.42;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = '#FFFCF3';
+    ctx.strokeStyle = '#000';
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    // bumpy top made of arcs; flat bottom
+    ctx.moveTo(-w*0.5, 0);
+    ctx.quadraticCurveTo(-w*0.52, -h*0.55, -w*0.28, -h*0.55);
+    ctx.quadraticCurveTo(-w*0.22, -h*0.95, -w*0.05, -h*0.82);
+    ctx.quadraticCurveTo( w*0.05, -h*1.05,  w*0.22, -h*0.82);
+    ctx.quadraticCurveTo( w*0.30, -h*0.55,  w*0.45, -h*0.6);
+    ctx.quadraticCurveTo( w*0.55, -h*0.1,   w*0.5,   0);
+    ctx.lineTo(-w*0.5, 0);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawStar(cx, cy, r){
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = '#FECD62';
+    ctx.strokeStyle = '#000';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 3.5;
+    const spikes = 5;
+    const inner = r * 0.45;
+    ctx.beginPath();
+    for(let i=0;i<spikes*2;i++){
+      const rad = (i%2===0) ? r : inner;
+      const a = (i / (spikes*2)) * Math.PI*2 - Math.PI/2;
+      const x = Math.cos(a)*rad, y = Math.sin(a)*rad;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---- Single live object: fish or obstacle ----
+  function drawObject(){
+    if(!liveObj) return;
+    if(liveObj.kind==='fish'){
+      const y = liveObj.y + Math.sin(liveObj.bob)*6;
+      drawFishSprite(liveObj.x, y, liveObj.tinId, liveObj.color, 1, 0, true);
+    } else {
+      drawObstacle(liveObj);
+    }
+  }
+
+  // Normalized fish footprint (logical px) used by every draw site so the
+  // on-screen visual weight is consistent across images with different
+  // aspect ratios. At scale=1 a fish is ~180px wide max and ~110px tall max.
+  const FISH_TARGET_W = 132;   // ~28% smaller than before
+  const FISH_TARGET_H = 80;
+
+  // Draw a fish PNG (or fall back to the chunky vector) centered at (cx,cy).
+  // `withShadow` adds a soft drop shadow — only for flying fish.
+  function drawFishSprite(cx, cy, tinId, color, scale, rotation, withShadow){
+    const img = (tinId != null) ? images['fish_'+tinId] : null;
+    if(img && img.naturalWidth){
+      const iw = img.naturalWidth, ih = img.naturalHeight;
+      // Size every fish to the same target WIDTH so they all read as the
+      // same visual length, regardless of source aspect ratio. Height
+      // follows the image's own aspect ratio.
+      const s = (FISH_TARGET_W / iw) * scale;
+      const dw = iw*s, dh = ih*s;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rotation || 0);
+      ctx.drawImage(img, -dw/2, -dh/2, dw, dh);
+      ctx.restore();
+      return;
+    }
+    // Fallback — existing vector fish
+    drawChunkyFish(cx, cy, color, scale, rotation);
+  }
+
+  // Chunky illustrated fish — bold black outlines, flat fill. Scale 1 is
+  // ~100px long to match the mascot PNG's line weight. `color` is the fill.
+  function drawChunkyFish(cx, cy, color, scale, rotation){
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rotation || 0);
+    ctx.scale(scale, scale);
+
+    // Glow only for the free-floating fish in the sky
+    if(scale >= 1.1){
+      const grd = ctx.createRadialGradient(0,0,4,0,0,95);
+      grd.addColorStop(0,'rgba(254,205,98,0.35)');
+      grd.addColorStop(1,'rgba(254,205,98,0)');
+      ctx.fillStyle = grd;
+      ctx.beginPath(); ctx.arc(0,0,95,0,Math.PI*2); ctx.fill();
+    }
+
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.strokeStyle = '#000'; ctx.fillStyle = color;
+    ctx.lineWidth = 5.5;
+
+    // Body + tail as a single enclosed shape so the outline reads unified.
+    ctx.beginPath();
+    ctx.moveTo(-44, 0);                 // tail notch
+    ctx.lineTo(-70, -22);               // tail upper tip
+    ctx.quadraticCurveTo(-58, 0, -70, 22); // tail lower curve
+    ctx.lineTo(-44, 0);                 // back to notch
+    ctx.moveTo(-44, -2);
+    // body (ellipse-ish via curves)
+    ctx.bezierCurveTo(-44, -30, 20, -30,  46, -8);   // top back
+    ctx.bezierCurveTo( 56,  0, 56,  0,    46,  8);   // snout round
+    ctx.bezierCurveTo( 20,  30, -44, 30, -44,  2);   // belly back
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // top fin — chunky triangular
+    ctx.beginPath();
+    ctx.moveTo(-10, -22);
+    ctx.quadraticCurveTo(-2, -40, 18, -24);
+    ctx.quadraticCurveTo(10, -22, -10, -22);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // bottom fin
+    ctx.beginPath();
+    ctx.moveTo(-4, 20);
+    ctx.quadraticCurveTo(8, 34, 20, 22);
+    ctx.quadraticCurveTo(10, 22, -4, 20);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // gill line
+    ctx.beginPath();
+    ctx.moveTo(18, -14);
+    ctx.quadraticCurveTo(22, 0, 18, 14);
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // eye — big and cartoony
+    ctx.fillStyle = '#FFFCF3';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(34, -6, 6, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#000';
+    ctx.beginPath(); ctx.arc(35, -6, 2.6, 0, Math.PI*2); ctx.fill();
+
+    ctx.restore();
+  }
+
+  // Back-compat alias — older callers still use drawFish.
+  function drawFish(cx, cy, color, scale, rotation){
+    drawChunkyFish(cx, cy, color, scale, rotation);
+  }
+
+  // Stylized canvas-drawn tin that looks on-brand until real art loads.
+  function drawTinFallback(x,y,w,h,tin){
+    ctx.save();
+    // tin body
+    roundRect(x, y, w, h, 10);
+    ctx.fillStyle = tin.accent; ctx.fill();
+    ctx.strokeStyle = C.navy; ctx.lineWidth = 3; ctx.stroke();
+    // top band
+    ctx.fillStyle = tin.band;
+    roundRect(x, y, w, h*0.22, 10); ctx.fill();
+    // label plate
+    ctx.fillStyle = C.paper;
+    roundRect(x+w*0.12, y+h*0.32, w*0.76, h*0.42, 6); ctx.fill();
+    ctx.strokeStyle = C.navy; ctx.lineWidth = 2; ctx.stroke();
+    // little fish silhouette
+    ctx.fillStyle = C.navy;
+    const fx = x+w*0.5, fy = y+h*0.53;
+    ctx.beginPath();
+    ctx.ellipse(fx, fy, w*0.22, h*0.07, 0, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(fx-w*0.22, fy);
+    ctx.lineTo(fx-w*0.32, fy-h*0.05);
+    ctx.lineTo(fx-w*0.32, fy+h*0.05);
+    ctx.closePath(); ctx.fill();
+    // ring pull
+    ctx.strokeStyle = C.mustard; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x+w*0.5, y+h*0.11, w*0.05, 0, Math.PI*2); ctx.stroke();
+    ctx.restore();
+  }
+
+  function roundRect(x,y,w,h,r){
+    r = Math.min(r, w/2, h/2);
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.lineTo(x+w-r,y); ctx.arcTo(x+w,y,x+w,y+r,r);
+    ctx.lineTo(x+w,y+h-r); ctx.arcTo(x+w,y+h,x+w-r,y+h,r);
+    ctx.lineTo(x+r,y+h); ctx.arcTo(x,y+h,x,y+h-r,r);
+    ctx.lineTo(x,y+r); ctx.arcTo(x,y,x+r,y,r);
+    ctx.closePath();
+  }
+
+  function drawObstacle(obj){
+    const img = images['obs_'+obj.obsType];
+    if(!img || !img.naturalWidth) return;   // safe fallback — skip drawing
+
+    const dw = obj.w, dh = obj.h;
+    // Push image down by OBSTACLE_FOOT_PAD so any transparent padding in
+    // the PNG doesn't leave the obstacle hovering above the dock.
+    const topY = obj.y - dh + OBSTACLE_FOOT_PAD;
+
+    // Cast shadow — wide, flat, soft-blurred ellipse anchored to the dock
+    // under the obstacle's base. Grounds the image visually.
+    ctx.save();
+    ctx.globalAlpha = 0.28;
+    ctx.filter = 'blur(4px)';
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(obj.x, DOCK_Y + 6, dw*0.42, 7, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.drawImage(img, obj.x - dw/2, topY, dw, dh);
+  }
+
+  // ---------- Mascot ----------
+  // Tune these values if fish aren't landing correctly on the basket.
+  // x/y are relative positions within the mascot image (0 to 1).
+  //   x: 0 = left edge, 0.5 = center, 1 = right edge
+  //   y: 0 = top of image, 1 = bottom of image
+  // The basket opening on Player.png sits near the top of the image, so
+  // y is small. Lower y = higher up on the image (deeper into the basket).
+  const FISH_STACK_ANCHOR = {
+    x: 0.5,
+    y: 0.08,
+  };
+  const FISH_STACK_SCALE   = 0.73;  // stacked fish stay at prior pixel size
+                                    // (offsets the flying-fish shrink)
+  const FISH_STACK_SPACING = 8;     // vertical pixels between stacked fish
+
+  // Subtle run bob (3–5 px when on ground, 0 in the air).
+  function mascotBob(){
+    return mascot.onGround ? Math.sin(mascot.runFrame*1.1)*2 + 2 : 0;
+  }
+
+  // The basket anchor — fish stack + flying fish target land here.
+  // Translates the 0–1 normalized FISH_STACK_ANCHOR into logical world
+  // coordinates using the mascot's current position + run bob.
+  function basketAnchor(){
+    const bob = mascotBob();
+    const imgTopY = mascot.y - mascot.h;                   // top of PNG
+    const imgLeftX = mascot.x - mascot.w/2;                // left of PNG
+    return {
+      x: imgLeftX + mascot.w * FISH_STACK_ANCHOR.x,
+      y: imgTopY  + mascot.h * FISH_STACK_ANCHOR.y + bob,
+      bob
+    };
+  }
+
+  // Soft cast shadow — shrinks and fades as she rises into a jump.
+  function drawShadow(){
+    const groundGap = GROUND_Y - mascot.y;        // ~0 on ground, increases in air... wait, y decreases
+    // Because y decreases going up, compute height above ground:
+    const airHeight = Math.max(0, GROUND_Y - mascot.y + (mascot.onGround ? 0 : 0));
+    // Above is 0 on ground. In air, mascot.y < GROUND_Y only if we updated it,
+    // but here mascot.y IS the feet position, so:
+    const above = Math.max(0, GROUND_Y - mascot.y); // not quite — see below
+    // Simpler: derive progress from vy / peak-velocity.
+    const lift = mascot.onGround ? 0 : Math.min(1, Math.abs(mascot.y - GROUND_Y)/260);
+    const w = mascot.w * (0.55 - lift*0.35);
+    const h = 14 * (1 - lift*0.5);
+    const alpha = 0.25 * (1 - lift*0.7);
+    ctx.save();
+    ctx.fillStyle = `rgba(0,0,0,${alpha})`;
+    ctx.filter = 'blur(2px)';
+    ctx.beginPath();
+    ctx.ellipse(mascot.x, GROUND_Y + 4, w, h, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawMascot(){
+    const img = images['mascot'];
+    const bob = mascotBob();
+    if(img){
+      ctx.drawImage(img,
+        mascot.x - mascot.w/2,
+        mascot.y - mascot.h + bob,
+        mascot.w, mascot.h);
+    } else {
+      drawMascotFallback();
+    }
+    // Fish on the basket are drawn AFTER the mascot so they sit on top.
+    // During the clear-burst the burst handles rendering the departing pile.
+    if(!clearBurst) drawBasketStack();
+  }
+
+  // Draw the 3-slot fish stack sitting in/on the basket. The three slots
+  // fan out slightly so every fish is visible even when piled.
+  function drawBasketStack(){
+    const anchor = basketAnchor();
+    for(let i=0;i<FISH_PER_TIN;i++){
+      const h = headStack[i];
+      if(!h) continue;
+      const s = STACK_SLOTS[i];
+      // Fish 1 sits AT the anchor; each subsequent fish stacks above by
+      // FISH_STACK_SPACING so the whole pile is dialed from one constant.
+      drawFishSprite(
+        anchor.x + s.dx,
+        anchor.y - i*FISH_STACK_SPACING + (h.wobble||0),
+        h.tinId,
+        h.color,
+        FISH_STACK_SCALE,
+        s.rot + (h.wobbleRot||0),
+        false  // no individual shadow on stacked fish
+      );
+    }
+  }
+
+  // Procedural "fishwife" character — striped shirt, apron, rubber boots.
+  // Not a masterpiece, but graphic, on-palette, and reads instantly.
+  function drawMascotFallback(){
+    const x = mascot.x, y = mascot.y;
+    const runT = mascot.runFrame;
+    const legPhase = mascot.onGround ? Math.sin(runT)*14 : -6;
+    const armPhase = mascot.onGround ? Math.sin(runT+Math.PI)*16 : -20;
+
+    ctx.save();
+    // legs (rain boots)
+    ctx.fillStyle = C.mustard;
+    ctx.fillRect(x-18, y-46, 16, 46 + Math.min(0,legPhase));
+    ctx.fillRect(x+2,  y-46, 16, 46 - Math.min(0,legPhase));
+    ctx.fillStyle = C.navy;
+    ctx.fillRect(x-20, y-8, 20, 8); ctx.fillRect(x, y-8, 20, 8);
+
+    // apron behind body
+    ctx.fillStyle = C.paper;
+    roundRect(x-32, y-110, 64, 70, 8); ctx.fill();
+    ctx.strokeStyle = C.navy; ctx.lineWidth = 2; ctx.stroke();
+
+    // torso — striped shirt
+    ctx.fillStyle = C.paper;
+    roundRect(x-36, y-130, 72, 90, 14); ctx.fill();
+    ctx.fillStyle = C.tomato;
+    for(let i=0;i<4;i++){
+      ctx.fillRect(x-36, y-130 + i*22 + 6, 72, 8);
+    }
+    ctx.strokeStyle = C.navy; ctx.lineWidth = 3;
+    roundRect(x-36, y-130, 72, 90, 14); ctx.stroke();
+
+    // arm (front) swings
+    ctx.strokeStyle = C.navy; ctx.lineWidth = 6; ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.moveTo(x+28, y-110);
+    ctx.lineTo(x+28+armPhase*0.6, y-70 + Math.abs(armPhase)*0.2);
+    ctx.stroke();
+
+    // head
+    ctx.fillStyle = '#F4D6B8';
+    ctx.beginPath(); ctx.arc(x, y-150, 24, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = C.navy; ctx.lineWidth = 3; ctx.stroke();
+
+    // hair bun
+    ctx.fillStyle = C.navy;
+    ctx.beginPath(); ctx.arc(x-12, y-168, 12, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x+4, y-170, 16, 0, Math.PI*2); ctx.fill();
+    // hair outline at forehead
+    ctx.beginPath();
+    ctx.moveTo(x-22, y-148); ctx.quadraticCurveTo(x, y-178, x+22, y-148);
+    ctx.lineTo(x+22, y-152); ctx.quadraticCurveTo(x, y-175, x-22, y-152);
+    ctx.closePath(); ctx.fill();
+
+    // face bits
+    ctx.fillStyle = C.navy;
+    ctx.beginPath(); ctx.arc(x-8, y-150, 2, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x+8, y-150, 2, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = C.tomato; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y-144, 4, 0, Math.PI); ctx.stroke();
+
+    // bandana around neck
+    ctx.fillStyle = C.tomato;
+    ctx.beginPath();
+    ctx.moveTo(x-18, y-132); ctx.lineTo(x+18, y-132); ctx.lineTo(x+10, y-118);
+    ctx.lineTo(x, y-126); ctx.lineTo(x-10, y-118); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = C.navy; ctx.lineWidth = 2; ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // Per-slot horizontal offset + rotation for visual variety. Vertical
+  // spacing between slots comes from FISH_STACK_SPACING so the whole pile
+  // can be dialed in from one constant. Slot 0 is the bottom of the pile.
+  const STACK_SLOTS = [
+    { dx:-10, rot:-0.12 },  // bottom — tucked deepest in the basket
+    { dx: 10, rot: 0.14 },  // middle — angled opposite
+    { dx: -2, rot:-0.04 },  // top — crowning the pile
+  ];
+
+  // ---------- Flying fish (catch-to-basket animation) ----------
+  function drawFlyingFish(){
+    const anchor = basketAnchor();
+    for(const f of flyingFish){
+      const k = Math.min(1, f.t / f.duration);
+      const ease = 1 - Math.pow(1-k, 2);         // easeOutQuad
+      const slot = STACK_SLOTS[f.slot] || STACK_SLOTS[0];
+      const tx = anchor.x + slot.dx;
+      const ty = anchor.y - f.slot * FISH_STACK_SPACING;
+      const x = f.sx + (tx - f.sx) * ease;
+      const arcY = Math.min(f.sy, ty) - 140;
+      const y = lerpArc(f.sy, arcY, ty, k);
+      const rot = slot.rot + (1 - ease) * 1.2;   // settles into final tilt
+      // Scale lerps from full flying size down to FISH_STACK_SCALE as it
+      // arrives at the basket — seamless handoff into the resting pile.
+      const scale = 1 + (FISH_STACK_SCALE - 1) * ease;
+      drawFishSprite(x, y, f.tinId, f.color, scale, rot, true);
+    }
+  }
+  function lerpArc(y0, ymid, y1, t){
+    return (1-t)*(1-t)*y0 + 2*(1-t)*t*ymid + t*t*y1;
+  }
+
+  // ---------- Head-clear celebration ----------
+  function drawClearBurst(){
+    if(!clearBurst) return;
+    const k = clearBurst.t / clearBurst.duration;
+    const anchor = basketAnchor();
+    // First third: wiggle in place. Then: float up and fade.
+    const wigglePhase = Math.min(1, k / 0.3);
+    const floatPhase  = Math.max(0, (k - 0.3) / 0.7);
+    const wiggle = (1 - wigglePhase) * 0 + Math.sin(k*30) * 4 * (1 - floatPhase);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - floatPhase);
+    for(let i=0;i<FISH_PER_TIN;i++){
+      const s = STACK_SLOTS[i];
+      const x = anchor.x + s.dx + wiggle*(i%2===0?-1:1);
+      const y = anchor.y - i*FISH_STACK_SPACING - floatPhase*200;
+      drawFishSprite(x, y, clearBurst.tinId, clearBurst.color,
+        FISH_STACK_SCALE*(1 - floatPhase*0.25), s.rot + wiggle*0.04, false);
+    }
+    ctx.restore();
+    // sparkle ring
+    ctx.save();
+    ctx.translate(anchor.x, anchor.y - 10);
+    ctx.strokeStyle = C.mustard; ctx.lineWidth = 6;
+    ctx.globalAlpha = Math.max(0, 1 - k);
+    for(let i=0;i<10;i++){
+      const a = (i/10)*Math.PI*2 + k*2;
+      const r1 = 40 + k*80, r2 = r1 + 30;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a)*r1, Math.sin(a)*r1);
+      ctx.lineTo(Math.cos(a)*r2, Math.sin(a)*r2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawTinFlash(){
+    if(!tinFlash) return;
+    const k = tinFlash.t / tinFlash.duration;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 0.35 * (1 - k));
+    ctx.fillStyle = tinFlash.color;
+    ctx.fillRect(0,0,W,H);
+    ctx.restore();
+  }
+
+  // ---------- Tin reveal (marketing payoff) ----------
+  // Zooms in with an overshoot bounce, holds center with sparkle ring +
+  // confetti, then fades. Plays once per tin (except the 4th, which skips
+  // straight to the win screen).
+  function drawTinReveal(){
+    if(!tinReveal) return;
+    const r = tinReveal;
+    const k = r.t / r.duration;
+
+    // Phase boundaries within the normalized timeline
+    const zoomEnd = 0.4 / r.duration;   // ≈ 0.25
+    const holdEnd = 1.3 / r.duration;   // ≈ 0.8125
+
+    // Zoom in with easeOutBack (small overshoot), hold, then fade out
+    let scale, alpha;
+    if(k < zoomEnd){
+      const p = k / zoomEnd;
+      const c1 = 1.70158, c3 = c1 + 1;
+      const eased = 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
+      // Scale lerps 0.1 → 1.3 with the overshoot baked into `eased`
+      scale = 0.1 + eased * 1.2;
+      alpha = p;
+    } else if(k < holdEnd){
+      scale = 1.3;
+      alpha = 1;
+    } else {
+      const p = (k - holdEnd) / (1 - holdEnd);
+      scale = 1.3;
+      alpha = 1 - p;
+    }
+
+    const img = images['tin_'+r.tinId];
+    if(!img || !img.naturalWidth) return;
+
+    // Target display size: ~38% of canvas height at rest scale (1.0),
+    // which means at scale 1.3 the tin fills ~49% of H at its hold size.
+    const baseH = H * 0.38;
+    const natK  = baseH / img.naturalHeight;
+    const dh = img.naturalHeight * natK * scale;
+    const dw = img.naturalWidth  * natK * scale;
+
+    const cx = W*0.5, cy = H*0.48;
+
+    ctx.save();
+
+    // Soft wash so the tin pops cleanly off the cream backdrop during hold
+    ctx.save();
+    ctx.globalAlpha = 0.28 * alpha;
+    ctx.fillStyle = '#F5EAD1';
+    ctx.fillRect(0,0,W,H);
+    ctx.restore();
+
+    // Sparkle ring — active during hold
+    if(k >= zoomEnd && k < holdEnd){
+      const hp = (k - zoomEnd) / (holdEnd - zoomEnd);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(r.t * 1.2);
+      ctx.strokeStyle = '#FECD62';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = alpha * 0.75 * (1 - hp*0.5);
+      const ringR1 = dw * 0.58, ringR2 = ringR1 + 28;
+      for(let i=0; i<14; i++){
+        const a = (i/14) * Math.PI*2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a)*ringR1, Math.sin(a)*ringR1);
+        ctx.lineTo(Math.cos(a)*ringR2, Math.sin(a)*ringR2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Soft drop shadow under the tin
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.32;
+    ctx.filter = 'blur(8px)';
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + dh*0.46, dw*0.42, 16, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+
+    // Tin image itself
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(img, cx - dw/2, cy - dh/2, dw, dh);
+
+    // Tin name below the zoomed image — Fraunces, bold, black, centered.
+    // Acts as a caption for the tin. Fades in/out with the tin via the
+    // shared globalAlpha.
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = '#000';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.font = '700 44px Fraunces, serif';
+    ctx.fillText(r.copy, cx, cy + dh/2 + 24);
+
+    ctx.restore();
+  }
+
+  // ---------- Particles ----------
+  function drawParticles(){
+    for(const p of particles){
+      ctx.save();
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.color; ctx.globalAlpha = Math.max(0, Math.min(1, p.life*2));
+      if(p.shape==='fish'){
+        ctx.beginPath();
+        ctx.ellipse(0,0, p.size, p.size*0.5, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-p.size, 0); ctx.lineTo(-p.size*1.5, -p.size*0.5);
+        ctx.lineTo(-p.size*1.5, p.size*0.5); ctx.closePath(); ctx.fill();
+      } else {
+        ctx.fillRect(-p.size/2, -p.size/4, p.size, p.size/2);
+      }
+      ctx.restore();
+    }
+  }
+
+  // ---------- Boot ----------
+  Promise.all(assetPromises).then(() => {
+    requestAnimationFrame(frame);
+  });
+})();
+</script>
+</body>
+</html>
